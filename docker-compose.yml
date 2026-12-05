@@ -1,0 +1,53 @@
+# Local stack. Mirrors production topology at small scale:
+#   postgres  -> RDS/Aurora in prod
+#   migrate   -> one-shot job in the deploy pipeline
+#   api       -> stateless, N replicas behind a load balancer
+#   worker    -> planner + dispatcher, N replicas (SKIP LOCKED splits the work, no leader)
+x-app: &app
+  build: .
+  environment:
+    DATABASE_URL: postgresql://reminders:reminders@postgres:5432/reminders
+    TEST_DATABASE_URL: postgresql://reminders:reminders@postgres:5432/reminders_test
+    AUTH_SECRET: change-me-in-prod
+    ENABLE_DEV_ROUTES: "true"
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: reminders
+      POSTGRES_PASSWORD: reminders
+      POSTGRES_DB: reminders
+    ports: ["55432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reminders"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "app.db"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 5s
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    deploy:
+      replicas: 2
+
+volumes:
+  pgdata:
