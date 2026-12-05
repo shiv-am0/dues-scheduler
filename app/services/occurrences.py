@@ -117,8 +117,16 @@ async def snooze_occurrence(deps: Deps, user_id: str, occ_id, body: Snooze) -> d
         return notification_json(job)
 
 
-async def list_notifications(deps: Deps, user_id: str, limit: int = 50) -> dict:
+async def list_notifications(deps: Deps, user_id: str, status: str = "sent", limit: int = 50) -> dict:
+    """status='sent': reminder history (inbox), newest first.
+    status='scheduled': what's coming next, soonest first ("next reminder in 3 days")."""
+    order = "j.sent_at DESC" if status == "sent" else "j.fire_at ASC"
     rows = await deps.db.fetch(
-        "SELECT * FROM notification_jobs WHERE user_id = %s AND status = 'sent' ORDER BY sent_at DESC LIMIT %s",
-        (user_id, limit))
+        f"""SELECT j.*, oc.due_date, ob.payee_name, ob.category
+            FROM notification_jobs j
+            JOIN occurrences oc ON oc.id = j.occurrence_id
+            JOIN obligations ob ON ob.id = oc.obligation_id
+            WHERE j.user_id = %s AND j.status = %s
+            ORDER BY {order} LIMIT %s""",
+        (user_id, status, limit))
     return {"data": [notification_json(r) for r in rows]}

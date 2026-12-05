@@ -1,7 +1,7 @@
 [project]
-name = "salary-bill-reminders"
+name = "dues-scheduler"
 version = "0.1.0"
-description = "Reminders for monthly staff salaries and household bills, designed for 1M users"
+description = "Dues Scheduler: reminders for monthly staff salaries and household bills, designed for 1M users"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",

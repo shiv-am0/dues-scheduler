@@ -11,7 +11,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Callable
 
+from pathlib import Path
+
 from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api import errors
 from app.api.routes import dev, obligations, occurrences, users
@@ -19,6 +23,9 @@ from app.config import Config
 from app.db import Db, migrate
 from app.scheduler.notifier import ConsoleNotifier, Notifier
 from app.services.common import Deps
+
+
+WEB_DIR = Path(__file__).parent / "web"
 
 
 def utcnow() -> datetime:
@@ -42,7 +49,7 @@ def create_app(*, db: Db | None = None, cfg: Config | None = None, clock: Callab
         if owned:
             await conn.close()
 
-    app = FastAPI(title="Salary & Bill Reminders", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Dues Scheduler", version="0.1.0", lifespan=lifespan)
     if db is not None:  # tests inject a db and skip lifespan
         app.state.deps = Deps(db=db, cfg=cfg, clock=clock)
         app.state.notifier = notifier
@@ -55,6 +62,13 @@ def create_app(*, db: Db | None = None, cfg: Config | None = None, clock: Callab
 
     for r in (users.router, obligations.router, occurrences.router):
         app.include_router(r)
+
+    # Minimal web UI: plain HTML/CSS/JS served by the API (same origin, no CORS, no build step).
+    @app.get("/", include_in_schema=False)
+    async def ui():
+        return FileResponse(WEB_DIR / "index.html")
+
+    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
     if cfg.enable_dev_routes:
         app.include_router(dev.router)
     return app

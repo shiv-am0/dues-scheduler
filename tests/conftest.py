@@ -1,4 +1,4 @@
-"""Test harness: real Postgres (compose `reminders_test` DB), tables truncated
+"""Test harness: real Postgres (compose `dues_test` DB), tables truncated
 between tests, a controllable clock, and a FakeNotifier that records sends."""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from app.scheduler.dispatcher import run_dispatcher_tick
 from app.scheduler.notifier import FakeNotifier
 
 TEST_DB = os.environ.get("TEST_DATABASE_URL",
-                         "postgresql://reminders:reminders@localhost:55432/reminders_test")
+                         "postgresql://dues:dues@localhost:55432/dues_test")
 
 COOK = {"kind": "salary", "category": "cook", "payee_name": "Ramesh", "amount_minor": 800000, "due_day": 1}
 

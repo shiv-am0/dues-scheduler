@@ -61,8 +61,11 @@ def occurrence_json(oc: dict, now: datetime, tz_name: str) -> dict:
 
 
 def notification_json(j: dict) -> dict:
-    return {
+    out = {
         "id": str(j["id"]), "occurrence_id": str(j["occurrence_id"]), "kind": j["kind"], "status": j["status"],
         "message": j["message"], "channels": j["delivered_channels"],
         "fire_at": _iso(j["fire_at"]), "sent_at": _iso(j["sent_at"]),
     }
+    if "payee_name" in j:  # joined context, used by the UI
+        out.update(payee_name=j["payee_name"], category=j["category"], due_date=_d(j["due_date"]))
+    return out

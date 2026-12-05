@@ -1,5 +1,5 @@
 -- ============================================================================
--- Schema for salary & bill reminders.
+-- Dues Scheduler schema: salary & bill reminders.
 --
 -- Three layers of data:
 --   1. obligations        -> what the user told us ("pay cook Rs 8000 on the 1st")   [source of truth]

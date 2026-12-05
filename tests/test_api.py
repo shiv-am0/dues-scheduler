@@ -136,3 +136,22 @@ async def test_duplicate_phone(t):
 async def test_unknown_route(t):
     r = await t.client.get("/v1/nope")
     assert r.status_code == 404 and r.json()["error"]["code"] == "ROUTE_NOT_FOUND"
+
+
+async def test_upcoming_reminders_listing(t):
+    s = await t.signup()
+    await s.req("POST", "/v1/obligations", COOK)
+    up = (await s.req("GET", "/v1/notifications?status=scheduled")).json()["data"]
+    assert [(n["kind"], n["fire_at"], n["payee_name"], n["due_date"]) for n in up] == [
+        ("before_3d", "2026-12-29T03:30:00Z", "Ramesh", "2027-01-01"),
+        ("due_day", "2027-01-01T03:30:00Z", "Ramesh", "2027-01-01"),
+        ("overdue", "2027-01-02T03:30:00Z", "Ramesh", "2027-01-01"),
+    ]
+    assert (await s.req("GET", "/v1/notifications?status=bogus")).status_code == 400
+
+
+async def test_web_ui_and_dev_status(t):
+    page = await t.client.get("/")
+    assert page.status_code == 200 and "Dues Scheduler" in page.text
+    assert (await t.client.get("/static/app.js")).status_code == 200
+    assert (await t.client.get("/dev/status")).json()["enabled"] is True

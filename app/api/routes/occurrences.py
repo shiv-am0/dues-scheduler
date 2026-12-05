@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Query, Request
@@ -33,5 +33,7 @@ async def snooze(occ_id: UUID, request: Request, body: Annotated[Snooze, Body()]
 
 
 @router.get("/v1/notifications")
-async def notifications(request: Request, user_id: str = CurrentUser):
-    return await occurrences.list_notifications(request.app.state.deps, user_id)
+async def notifications(request: Request, user_id: str = CurrentUser,
+                        status: Literal["sent", "scheduled"] = "sent",
+                        limit: Annotated[int, Query(ge=1, le=100)] = 50):
+    return await occurrences.list_notifications(request.app.state.deps, user_id, status, limit)

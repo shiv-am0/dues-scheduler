@@ -1,4 +1,4 @@
-# Salary & Bill Reminders
+# Dues Scheduler
 
 Reminds users to pay monthly staff salaries (cook, cleaner, driver, dog-walker) and bills (rent, electricity). Designed for 1M users.
 

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dues Scheduler</title>
+  <meta name="description" content="Reminders for staff salaries and household bills">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233b5bdb'/><path d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <!-- ============ Sign up ============ -->
+  <main id="auth-view" class="auth" hidden>
+    <div class="auth-card card">
+      <div class="brand brand-lg"><span class="logo" aria-hidden="true"></span>Dues Scheduler</div>
+      <p class="lede">Never forget to pay your cook, cleaner, driver, dog-walker, rent or electricity again.</p>
+
+      <form id="signup-form" novalidate>
+        <label class="field">
+          <span>Your name</span>
+          <input name="name" autocomplete="name" placeholder="Asha" required>
+          <small class="field-error" data-error-for="name"></small>
+        </label>
+        <label class="field">
+          <span>Phone <em>(optional, for SMS / WhatsApp)</em></span>
+          <input name="phone" type="tel" placeholder="+919812345678">
+          <small class="field-error" data-error-for="phone"></small>
+        </label>
+        <div class="row-2">
+          <label class="field">
+            <span>Timezone</span>
+            <select name="timezone" class="tz-select"></select>
+            <small class="field-error" data-error-for="timezone"></small>
+          </label>
+          <label class="field">
+            <span>Remind me at</span>
+            <input name="reminder_time" type="time" value="09:00">
+            <small class="field-error" data-error-for="reminder_time"></small>
+          </label>
+        </div>
+        <button class="btn primary block" type="submit">Get started</button>
+      </form>
+
+      <details class="token-login">
+        <summary>Already have an access token?</summary>
+        <form id="token-form" novalidate>
+          <label class="field">
+            <span>Access token</span>
+            <input name="token" autocomplete="off" spellcheck="false" placeholder="paste the token from Settings">
+          </label>
+          <button class="btn block" type="submit">Continue</button>
+        </form>
+      </details>
+    </div>
+  </main>
+
+  <!-- ============ App ============ -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand"><span class="logo" aria-hidden="true"></span>Dues Scheduler</div>
+        <div class="topbar-right">
+          <button class="btn ghost user-chip" id="open-settings" type="button" aria-label="Settings">
+            <span class="avatar sm" id="user-initial"></span>
+            <span class="user-meta"><strong id="user-name"></strong><small id="user-prefs"></small></span>
+          </button>
+          <button class="btn ghost" id="sign-out" type="button">Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container page">
+      <section class="summary" aria-label="Summary">
+        <div class="stat card"><span class="stat-label">To pay · next 30 days</span><strong class="stat-value" id="stat-due">–</strong><small class="stat-sub" id="stat-due-sub"></small></div>
+        <div class="stat card"><span class="stat-label">Overdue</span><strong class="stat-value danger-text" id="stat-overdue">–</strong><small class="stat-sub" id="stat-overdue-sub"></small></div>
+        <div class="stat card"><span class="stat-label">Paid</span><strong class="stat-value ok-text" id="stat-paid">–</strong><small class="stat-sub" id="stat-paid-sub"></small></div>
+      </section>
+
+      <div class="grid">
+        <section class="card" aria-labelledby="dues-title">
+          <div class="card-head">
+            <h2 id="dues-title">Dues</h2>
+            <div class="tabs" id="dues-tabs" role="tablist"></div>
+          </div>
+          <ul class="list" id="dues-list"></ul>
+        </section>
+
+        <div class="stack">
+          <section class="card" aria-labelledby="ob-title">
+            <div class="card-head">
+              <h2 id="ob-title">Recurring payments</h2>
+              <button class="btn primary sm" id="add-obligation" type="button">+ Add</button>
+            </div>
+            <ul class="list" id="obligation-list"></ul>
+          </section>
+
+          <section class="card" aria-labelledby="rem-title">
+            <div class="card-head">
+              <h2 id="rem-title">Reminders</h2>
+              <div class="tabs" id="reminder-tabs" role="tablist"></div>
+            </div>
+            <ul class="list compact" id="reminder-list"></ul>
+          </section>
+        </div>
+      </div>
+
+      <section class="card dev" id="dev-panel" hidden aria-labelledby="dev-title">
+        <div class="card-head">
+          <h2 id="dev-title">Time travel <span class="pill">dev</span></h2>
+          <span class="muted" id="sim-now"></span>
+        </div>
+        <p class="muted small">Runs the planner and dispatcher as if it were a later time, so you can watch reminders fire without waiting a month. The app's "today" stays real. Jumping more than 12 hours past a reminder drops it, the same as after a real outage.</p>
+        <div class="dev-actions">
+          <button class="btn primary" id="tick-next" type="button">Jump to next reminder →</button>
+          <button class="btn" id="tick-day" type="button">+1 day</button>
+          <form id="tick-at" class="inline-form">
+            <input type="datetime-local" name="at" aria-label="Run scheduler at">
+            <button class="btn" type="submit">Run at time</button>
+          </form>
+          <button class="btn ghost" id="tick-reset" type="button">Reset to now</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ Dialogs ============ -->
+  <dialog id="obligation-dialog" aria-labelledby="ob-dialog-title">
+    <form id="obligation-form" method="dialog" novalidate>
+      <h3 id="ob-dialog-title">Add recurring payment</h3>
+      <div class="segmented" role="radiogroup" aria-label="Type">
+        <label><input type="radio" name="kind" value="salary" checked><span>Staff salary</span></label>
+        <label><input type="radio" name="kind" value="bill"><span>Bill</span></label>
+      </div>
+      <small class="field-error" data-error-for="kind"></small>
+      <div class="row-2">
+        <label class="field">
+          <span>Category</span>
+          <select name="category"></select>
+          <small class="field-error" data-error-for="category"></small>
+        </label>
+        <label class="field">
+          <span>Pay to</span>
+          <input name="payee_name" placeholder="Ramesh" autocomplete="off">
+          <small class="field-error" data-error-for="payee_name"></small>
+        </label>
+      </div>
+      <div class="row-2">
+        <label class="field">
+          <span>Amount (₹)</span>
+          <input name="amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="8000">
+          <small class="field-error" data-error-for="amount_minor"></small>
+          <label class="check" id="varies-wrap"><input type="checkbox" name="varies"> Amount changes every month</label>
+        </label>
+        <label class="field">
+          <span>Due on day</span>
+          <input name="due_day" type="number" inputmode="numeric" min="1" max="31" placeholder="1">
+          <small class="hint">29–31 fall back to the last day in shorter months</small>
+          <small class="field-error" data-error-for="due_day"></small>
+        </label>
+      </div>
+      <fieldset class="field">
+        <legend>Remind me <em>(pick up to 3)</em></legend>
+        <div class="chips">
+          <label class="chip"><input type="checkbox" name="remind" value="7"><span>7 days before</span></label>
+          <label class="chip"><input type="checkbox" name="remind" value="3" checked><span>3 days before</span></label>
+          <label class="chip"><input type="checkbox" name="remind" value="1"><span>1 day before</span></label>
+          <label class="chip"><input type="checkbox" name="remind" value="0" checked><span>On the day</span></label>
+        </div>
+        <small class="hint">You'll also get one nudge the day after if it's still unpaid.</small>
+        <small class="field-error" data-error-for="remind_days_before"></small>
+      </fieldset>
+      <label class="field">
+        <span>Notes <em>(optional)</em></span>
+        <input name="notes" placeholder="UPI: ramesh@okbank" autocomplete="off">
+        <small class="field-error" data-error-for="notes"></small>
+      </label>
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel" formnovalidate type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="paid-dialog" aria-labelledby="paid-title">
+    <form id="paid-form" method="dialog" novalidate>
+      <h3 id="paid-title">Mark as paid</h3>
+      <p class="muted" id="paid-desc"></p>
+      <div class="row-2">
+        <label class="field">
+          <span>Amount paid (₹)</span>
+          <input name="amount" type="number" inputmode="decimal" min="1" step="0.01">
+          <small class="field-error" data-error-for="paid_amount_minor"></small>
+        </label>
+        <label class="field">
+          <span>Paid on</span>
+          <input name="paid_at" type="datetime-local">
+          <small class="field-error" data-error-for="paid_at"></small>
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit">Mark paid</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form" method="dialog" novalidate>
+      <h3 id="settings-title">Settings</h3>
+      <label class="field">
+        <span>Name</span>
+        <input name="name">
+        <small class="field-error" data-error-for="name"></small>
+      </label>
+      <div class="row-2">
+        <label class="field">
+          <span>Timezone</span>
+          <select name="timezone" class="tz-select"></select>
+          <small class="field-error" data-error-for="timezone"></small>
+        </label>
+        <label class="field">
+          <span>Remind me at</span>
+          <input name="reminder_time" type="time">
+          <small class="field-error" data-error-for="reminder_time"></small>
+        </label>
+      </div>
+      <small class="hint">Changing these reschedules every pending reminder.</small>
+      <label class="field">
+        <span>Access token <em>(keep it to sign in again)</em></span>
+        <div class="input-row">
+          <input name="token" readonly spellcheck="false">
+          <button class="btn sm" type="button" id="copy-token">Copy</button>
+        </div>
+      </label>
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" data-close>Close</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

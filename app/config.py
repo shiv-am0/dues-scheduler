@@ -18,7 +18,7 @@ class DispatcherConfig(BaseModel):
 
 
 class Config(BaseSettings):
-    database_url: str = "postgresql://reminders:reminders@localhost:55432/reminders"
+    database_url: str = "postgresql://dues:dues@localhost:55432/dues"
     db_pool_size: int = 10
     auth_secret: str = "dev-only-secret-change-me"
     enable_dev_routes: bool = False

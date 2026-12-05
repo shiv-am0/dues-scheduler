@@ -1,4 +1,4 @@
-# Salary & Bill Reminders: design for 1M users
+# Dues Scheduler: design for 1M users
 
 A product that reminds users to pay their household staff (cook, cleaner, driver, dog-walker) and monthly bills (rent, electricity). This doc covers the data model, APIs, scheduling, validation and error handling, the services I'd use and why, and how it scales. The repo contains a working implementation of all of it (FastAPI + Postgres + Docker Compose, 31 tests).
 
