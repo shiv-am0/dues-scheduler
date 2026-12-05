@@ -1,6 +1,6 @@
 # Dues Scheduler: design for 1M users
 
-A product that reminds users to pay their household staff (cook, cleaner, driver, dog-walker) and monthly bills (rent, electricity). This doc covers the data model, APIs, scheduling, validation and error handling, the services I'd use and why, and how it scales. The repo contains a working implementation of all of it (FastAPI + Postgres + Docker Compose, 31 tests).
+A product that reminds users to pay their household staff (cook, cleaner, driver, dog-walker) and monthly bills (rent, electricity). This doc covers the data model, APIs, scheduling, validation and error handling, the services I'd use and why, and how it scales. The repo contains a working implementation of all of it (FastAPI + Postgres + Docker Compose, a small web UI, 33 tests).
 
 ---
 
@@ -83,7 +83,7 @@ All tables carry `user_id`, so sharding by `user_id` later (e.g. Citus) needs no
 | `POST /v1/occurrences/{id}/mark-paid` | Mark paid | Cancels the remaining reminders atomically. **Idempotent**: a double tap returns 200. Paying a skipped occurrence is a 409. Rejects `paid_at` in the future (5-minute allowance for clock skew). |
 | `POST /v1/occurrences/{id}/skip` | "Cook is on leave this month" | Cancels that month's reminders. Idempotent. |
 | `POST /v1/occurrences/{id}/snooze` | Remind again in N hours (1–72) | Upserts a single `snooze` job, so re-snoozing moves it rather than adding another. |
-| `GET /v1/notifications` | Reminder history (inbox) | |
+| `GET /v1/notifications?status=sent\|scheduled` | Reminder history (inbox), or what is coming next | The UI shows "next reminder" from the scheduled list. |
 | `POST /dev/scheduler/tick` | Dev only: run the scheduler as of any `now` | Powers the demo. Not mounted in production. |
 
 **Why the API is shaped this way**
