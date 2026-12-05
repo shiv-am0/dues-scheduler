@@ -76,9 +76,9 @@ class UpdateUser(NonEmptyPatch):
 def validate_user_rules(u: dict) -> None:
     issues = []
     if {"sms", "whatsapp"} & set(u["channels"]) and not u.get("phone"):
-        issues.append({"path": "phone", "message": "phone is required for sms/whatsapp channels"})
+        issues.append({"path": "phone", "message": "Add a phone number to get SMS or WhatsApp reminders"})
     if "email" in u["channels"] and not u.get("email"):
-        issues.append({"path": "email", "message": "email is required for the email channel"})
+        issues.append({"path": "email", "message": "Add an email address to get email reminders"})
     if issues:
         raise errors.business_rule("INVALID_CHANNELS", "Channel configuration is invalid", issues)
 
@@ -123,14 +123,14 @@ def validate_obligation_rules(o: dict) -> None:
     issues = []
     allowed = CATEGORIES[o["kind"]]
     if o["category"] not in allowed:
-        issues.append({"path": "category", "message": f"category for {o['kind']} must be one of: {', '.join(allowed)}"})
+        issues.append({"path": "category", "message": f"For a {o['kind']}, category must be one of: {', '.join(allowed)}"})
     # Salaries are fixed; bills like electricity vary month to month, so amount is optional.
     if o["kind"] == "salary" and o["amount_minor"] is None:
-        issues.append({"path": "amount_minor", "message": "amount_minor is required for salaries"})
+        issues.append({"path": "amount_minor", "message": "Salaries need an amount (only bills can vary month to month)"})
     if len(set(o["remind_days_before"])) != len(o["remind_days_before"]):
-        issues.append({"path": "remind_days_before", "message": "values must be unique"})
+        issues.append({"path": "remind_days_before", "message": "Each reminder can only be picked once"})
     if o["end_date"] and o["end_date"] < o["start_date"]:
-        issues.append({"path": "end_date", "message": "end_date must be on or after start_date"})
+        issues.append({"path": "end_date", "message": "End date must be on or after the start date"})
     if issues:
         raise errors.business_rule("INVALID_OBLIGATION", "Obligation violates business rules", issues)
 

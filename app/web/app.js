@@ -110,9 +110,13 @@ const avatar = (category, name) => h('div', { class: `avatar cat-${category}`, '
 // ---------------------------------------------------------------- feedback
 function toast(message, kind = 'info', sub) {
   const t = h('div', { class: `toast ${kind}`, role: kind === 'error' ? 'alert' : 'status' }, h('div', {}, message), sub && h('div', { class: 'toast-sub' }, sub));
-  $('#toasts').append(t);
+  const box = $('#toasts');
+  box.append(t);
+  // Toasts live in a popover so they render above modal dialogs (both use the top layer;
+  // re-showing moves the popover to the front).
+  try { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } catch { /* no popover support */ }
   setTimeout(() => t.classList.add('out'), 4200);
-  setTimeout(() => t.remove(), 4600);
+  setTimeout(() => { t.remove(); if (!box.children.length) try { box.hidePopover(); } catch { /* ignore */ } }, 4600);
 }
 function showError(err) {
   if (!(err instanceof ApiError)) { console.error(err); toast('Network error: is the API running?', 'error'); return; }
@@ -134,18 +138,19 @@ function applyFieldErrors(form, err) {
     slot.closest('.field')?.querySelector('input, select')?.setAttribute('aria-invalid', 'true');
   }
 }
-/** Runs a form submit: disables the button, maps API errors to fields. Returns true on success. */
+/** Runs a form submit: disables the button, maps API errors to fields.
+ *  Returns null on success, or the error. */
 async function submitWith(form, fn) {
   clearFieldErrors(form);
   const btn = form.querySelector('[type=submit]');
   btn.disabled = true;
   try {
     await fn();
-    return true;
+    return null;
   } catch (err) {
     if (err instanceof ApiError) applyFieldErrors(form, err);
     showError(err);
-    return false;
+    return err;
   } finally {
     btn.disabled = false;
   }
@@ -357,7 +362,7 @@ async function submitPaid(e) {
   const amount = toMinor(f.amount.value);
   if (amount != null) body.paid_amount_minor = amount;
   if (f.paid_at.value) body.paid_at = new Date(f.paid_at.value).toISOString();
-  const ok = await submitWith(form, () => api('POST', `/v1/occurrences/${paying.id}/mark-paid`, body));
+  const ok = !(await submitWith(form, () => api('POST', `/v1/occurrences/${paying.id}/mark-paid`, body)));
   if (ok) {
     $('#paid-dialog').close();
     toast(`Marked paid. Remaining reminders for ${paying.obligation.payee_name} cancelled.`, 'ok');
@@ -418,7 +423,7 @@ async function submitObligation(e) {
   const form = e.currentTarget;
   const body = readObligationForm(form);
   let message;
-  const ok = await submitWith(form, async () => {
+  const err = await submitWith(form, async () => {
     if (!editing) {
       const ob = await api('POST', '/v1/obligations', body, { 'idempotency-key': idempotencyKey });
       message = `Added ${ob.payee_name}. Reminders are scheduled.`;
@@ -435,13 +440,20 @@ async function submitObligation(e) {
     await api('PATCH', `/v1/obligations/${editing.id}`, patch, { 'if-match': String(editing.version) });
     message = `Saved ${body.payee_name}. Future reminders were rescheduled.`;
   });
-  if (ok) {
+  if (!err) {
     $('#obligation-dialog').close();
     toast(message, 'ok');
     await refresh();
-  } else if (editing) {
-    await refresh(); // e.g. VERSION_CONFLICT: reload so the next attempt uses the latest version
-    editing = state.obligations.find((o) => o.id === editing.id) ?? editing;
+  } else if (err.code === 'VERSION_CONFLICT') {
+    // Someone else (another device) changed it. Never retry with stale form
+    // values, which would silently undo their change: reload the latest
+    // version into the form and let the user re-apply their edit.
+    await refresh();
+    const latest = state.obligations.find((o) => o.id === editing.id);
+    if (latest) {
+      openObligation(latest);
+      toast('This was changed elsewhere. Showing the latest version; please re-apply your edit.', 'info');
+    } else $('#obligation-dialog').close();
   }
 }
 
@@ -538,11 +550,11 @@ async function submitSignup(e) {
   const f = form.elements;
   const body = { name: f.name.value, timezone: f.timezone.value, reminder_time: f.reminder_time.value || '09:00' };
   if (f.phone.value.trim()) body.phone = f.phone.value.trim();
-  const ok = await submitWith(form, async () => {
+  const ok = !(await submitWith(form, async () => {
     const r = await api('POST', '/v1/users', body);
     signIn(r.token);
     await loadAll();
-  });
+  }));
   if (ok) { show('app'); toast(`Welcome, ${state.user.name}!`, 'ok'); }
 }
 
@@ -550,7 +562,7 @@ async function submitToken(e) {
   e.preventDefault();
   const form = e.currentTarget;
   signIn(form.elements.token.value.trim());
-  const ok = await submitWith(form, loadAll);
+  const ok = !(await submitWith(form, loadAll));
   if (ok) show('app');
   else { state.token = null; store.set('dues.token', null); }
 }
@@ -576,7 +588,7 @@ async function submitSettings(e) {
   const patch = {};
   for (const k of ['name', 'timezone', 'reminder_time']) if (f[k].value !== state.user[k]) patch[k] = f[k].value;
   if (!Object.keys(patch).length) { $('#settings-dialog').close(); return; }
-  const ok = await submitWith(form, () => api('PATCH', '/v1/users/me', patch));
+  const ok = !(await submitWith(form, () => api('PATCH', '/v1/users/me', patch)));
   if (ok) {
     $('#settings-dialog').close();
     toast(patch.timezone || patch.reminder_time ? 'Saved. Pending reminders were rescheduled.' : 'Saved.', 'ok');

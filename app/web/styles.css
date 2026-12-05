@@ -61,7 +61,7 @@ em { font-style: normal; color: var(--muted); font-weight: 400; }
 .danger-text { color: var(--danger); }
 
 .container { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
-.page { padding-top: 20px; padding-bottom: 48px; display: grid; gap: 16px; }
+.page { padding-top: 20px; padding-bottom: 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .stack { display: grid; gap: 16px; align-content: start; }
@@ -107,7 +107,7 @@ em { font-style: normal; color: var(--muted); font-weight: 400; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 
 /* ---------- tabs ---------- */
-.tabs { display: flex; gap: 2px; background: var(--surface-2); padding: 3px; border-radius: 9px; overflow-x: auto; max-width: 100%; }
+.tabs { display: flex; gap: 2px; background: var(--surface-2); padding: 3px; border-radius: 9px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
 .tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 550; padding: 4px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 .tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .tab .count { margin-left: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -197,7 +197,9 @@ dialog::backdrop { background: rgb(10 12 16 / .45); backdrop-filter: blur(2px); 
 .dev-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px; }
 
 /* ---------- toasts ---------- */
-.toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 50; width: min(380px, calc(100vw - 32px)); }
+.toasts { position: fixed; inset: auto 16px 16px auto; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; display: grid; gap: 8px; z-index: 50; width: min(380px, calc(100vw - 32px)); }
+.toasts:popover-open { display: grid; }
+.toasts[popover]:not(:popover-open) { display: none; }
 .toast { background: var(--text); color: var(--bg); padding: 11px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 8px 24px rgb(0 0 0 / .2); animation: in .18s ease-out; transition: opacity .3s, transform .3s; }
 .toast.error { background: var(--danger); color: #fff; }
 .toast.ok { background: var(--ok); color: #fff; }
@@ -207,7 +209,7 @@ dialog::backdrop { background: rgb(10 12 16 / .45); backdrop-filter: blur(2px); 
 
 /* ---------- responsive ---------- */
 @media (max-width: 880px) {
-  .grid { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   .summary { grid-template-columns: 1fr; gap: 8px; }
